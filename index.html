@@ -1,0 +1,584 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="dark" />
+<link rel="icon" href="data:," />
+<title>山海 LIVE SHOW 线上预定</title>
+<meta property="og:title" content="山海 LIVE SHOW 线上预定" />
+<meta property="og:description" content="点开图片中任意台位，查看价格和低消！点击右上角三个点收藏，转发给朋友！" />
+<meta property="og:image" content="https://shanhailiveshow.com/og.jpg" />
+<style>
+  :root{
+    --bg:#0d0616;
+    --bg2:#170b28;
+    --panel:#1e1036;
+    --panel2:#251344;
+    --line:rgba(196,141,255,.28);
+    --ink:#f6efff;
+    --ink-dim:#c9b8e8;
+    --ink-faint:#9d8bc4;
+    --pink:#ff4fd8;
+    --violet:#9b5cff;
+    --gold:#ffd166;
+    --chip-bg:#22123f;
+  }
+  *{box-sizing:border-box;}
+  html{-webkit-text-size-adjust:100%;}
+  body{
+    margin:0;
+    background:
+      radial-gradient(120% 34% at 50% -6%, rgba(155,92,255,.34) 0%, rgba(155,92,255,0) 62%),
+      radial-gradient(90% 26% at 88% 30%, rgba(255,79,216,.10) 0%, rgba(255,79,216,0) 60%),
+      linear-gradient(180deg, var(--bg2) 0%, var(--bg) 340px);
+    color:var(--ink);
+    font-family:"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC",system-ui,-apple-system,"Segoe UI",sans-serif;
+    padding-bottom:env(safe-area-inset-bottom);
+  }
+  .wrap{max-width:680px;margin:0 auto;padding:0 12px;}
+
+  /* ---------- header ---------- */
+  header{padding:22px 0 6px;text-align:center;}
+  .brand{
+    font-size:13px;letter-spacing:.42em;text-indent:.42em;
+    color:var(--gold);font-weight:700;margin:0 0 8px;
+  }
+  h1{
+    margin:0;font-size:27px;line-height:1.25;font-weight:800;letter-spacing:.02em;
+  }
+  h1 .live{color:var(--pink);}
+  .hint{margin:9px 0 0;font-size:14px;color:var(--ink-dim);}
+  .hint b{color:var(--ink);font-weight:600;}
+  .hint .share{color:#ffd166;font-weight:700;}
+
+  /* ---------- filter chips ---------- */
+  .filters{
+    display:flex;flex-wrap:wrap;gap:8px;justify-content:center;
+    padding:16px 0 4px;
+  }
+  .chip{
+    appearance:none;border:1px solid var(--line);
+    background:var(--chip-bg);color:var(--ink-dim);
+    font:inherit;font-size:14px;font-weight:600;
+    padding:9px 15px;border-radius:999px;cursor:pointer;
+    min-height:38px;line-height:1;
+    transition:background .15s ease,color .15s ease,border-color .15s ease,box-shadow .15s ease;
+  }
+  .chip:active{transform:scale(.97);}
+  .chip[aria-pressed="true"]{
+    background:linear-gradient(135deg,var(--violet),var(--pink));
+    border-color:transparent;color:#fff;
+    box-shadow:0 4px 18px rgba(255,79,216,.35);
+  }
+  .chip .n{font-size:11px;opacity:.75;font-weight:500;margin-left:4px;}
+
+  /* price strip for the active filter */
+  .pricestrip{
+    display:none;margin:12px auto 0;max-width:520px;
+    background:var(--panel);border:1px solid var(--line);border-radius:14px;
+    padding:11px 16px;text-align:center;font-size:14px;color:var(--ink-dim);
+  }
+  .pricestrip.show{display:block;}
+  .pricestrip b{color:var(--ink);font-size:15px;}
+  .pricestrip .amt{color:var(--gold);font-weight:800;font-size:16px;}
+  .pricestrip .dot{margin:0 8px;color:var(--ink-faint);}
+
+  /* ---------- map ---------- */
+  .map-sec{padding:14px 0 4px;}
+  .map-frame{
+    position:relative;border-radius:16px;overflow:hidden;
+    border:1px solid var(--line);
+    box-shadow:0 14px 44px rgba(0,0,0,.55), 0 0 0 1px rgba(0,0,0,.35);
+    background:#000;
+    line-height:0;
+  }
+  .map-frame img{width:100%;height:auto;display:block;user-select:none;-webkit-user-drag:none;}
+  .hotspot{
+    position:absolute;padding:0;margin:0;border:2px solid transparent;
+    background:transparent;border-radius:4px;cursor:pointer;
+    -webkit-tap-highlight-color:transparent;
+  }
+  /* widen the touch area without moving the drawn box */
+  .hotspot::after{content:"";position:absolute;inset:-7px -4px;}
+  .hotspot:focus-visible{outline:2px solid var(--gold);outline-offset:1px;z-index:6;}
+
+  /* filtering state */
+  .map-frame.filtering .hotspot{
+    background:rgba(7,2,16,.66);
+    border-color:rgba(7,2,16,.1);
+  }
+  .map-frame.filtering .hotspot.match{
+    background:rgba(255,79,216,.20);
+    border-color:var(--pink);
+    box-shadow:0 0 10px rgba(255,79,216,.75), inset 0 0 6px rgba(255,79,216,.4);
+    z-index:4;
+  }
+  /* selected state */
+  .hotspot.selected{
+    background:rgba(255,209,102,.28) !important;
+    border-color:var(--gold) !important;
+    box-shadow:0 0 0 2px rgba(255,209,102,.55), 0 0 16px rgba(255,209,102,.8) !important;
+    z-index:7;
+    animation:pulse 1.1s ease-in-out infinite alternate;
+  }
+  @keyframes pulse{
+    from{box-shadow:0 0 0 1px rgba(255,209,102,.5),0 0 8px rgba(255,209,102,.55);}
+    to{box-shadow:0 0 0 3px rgba(255,209,102,.65),0 0 20px rgba(255,209,102,.95);}
+  }
+  @media (prefers-reduced-motion: reduce){
+    .hotspot.selected{animation:none;}
+    .sheet{transition:none;}
+  }
+  .map-tip{
+    text-align:center;font-size:12.5px;color:var(--ink-faint);
+    margin:10px 0 0;line-height:1.6;
+  }
+
+  /* ---------- footer ---------- */
+  footer{padding:22px 0 34px;text-align:center;}
+  .foot-line{width:44px;height:2px;margin:0 auto 16px;border-radius:2px;
+    background:linear-gradient(90deg,var(--violet),var(--pink));}
+  .foot-phone{font-size:15px;color:var(--ink-dim);margin:0 0 6px;}
+  .foot-phone a{color:var(--gold);font-weight:800;font-size:19px;text-decoration:none;letter-spacing:.03em;}
+  .foot-hours{font-size:13.5px;color:var(--ink-dim);margin:0 0 6px;line-height:1.7;}
+  .foot-addr{font-size:13px;color:var(--ink-faint);margin:0;line-height:1.7;}
+  .nav-btn{
+    display:inline-flex;align-items:center;gap:7px;margin-top:14px;
+    min-height:44px;padding:0 24px;border-radius:999px;
+    background:linear-gradient(135deg,var(--violet),var(--pink));
+    color:#fff;font-size:15px;font-weight:800;text-decoration:none;
+    box-shadow:0 6px 20px rgba(255,79,216,.3);
+  }
+  .nav-btn:active{transform:scale(.97);}
+  .nav-btn svg{flex:none;}
+
+  /* ---------- notice ---------- */
+  .notice{padding:18px 0 2px;}
+  .notice-card{
+    background:var(--panel);border:1px solid var(--line);border-radius:16px;
+    padding:16px 18px 14px;max-width:520px;margin:0 auto;
+  }
+  .notice-title{margin:0 0 8px;font-size:16px;font-weight:800;text-align:center;letter-spacing:.08em;}
+  .notice-list{list-style:none;margin:0;padding:0;}
+  .notice-list li{
+    font-size:14px;color:var(--ink-dim);line-height:1.55;
+    padding:7px 0 7px 16px;position:relative;
+    border-top:1px solid rgba(196,141,255,.14);
+  }
+  .notice-list li:first-child{border-top:none;}
+  .notice-list li::before{
+    content:"";position:absolute;left:0;top:15px;width:6px;height:6px;border-radius:50%;
+    background:var(--gold);
+  }
+
+  /* ---------- bottom sheet ---------- */
+  .scrim{
+    position:fixed;inset:0;background:rgba(5,1,12,.55);
+    opacity:0;pointer-events:none;transition:opacity .22s ease;z-index:40;
+  }
+  .scrim.open{opacity:1;pointer-events:auto;}
+  .sheet{
+    position:fixed;left:0;right:0;bottom:0;z-index:50;
+    transform:translateY(112%);visibility:hidden;
+    transition:transform .26s cubic-bezier(.32,.9,.35,1), visibility 0s linear .26s;
+    padding:0 10px calc(10px + env(safe-area-inset-bottom));
+  }
+  .sheet.open{
+    transform:translateY(0);visibility:visible;
+    transition:transform .26s cubic-bezier(.32,.9,.35,1), visibility 0s;
+  }
+  .sheet-card{
+    max-width:560px;margin:0 auto;
+    background:linear-gradient(180deg,var(--panel2),var(--panel));
+    border:1px solid var(--line);border-radius:20px;
+    box-shadow:0 -12px 44px rgba(0,0,0,.6);
+    padding:18px 20px 20px;position:relative;
+  }
+  .sheet-grip{width:40px;height:4px;border-radius:4px;background:rgba(255,255,255,.22);margin:0 auto 14px;}
+  .sheet-close{
+    position:absolute;top:10px;right:10px;width:38px;height:38px;
+    border:none;border-radius:50%;background:rgba(255,255,255,.08);
+    color:var(--ink-dim);font-size:19px;line-height:1;cursor:pointer;
+    display:flex;align-items:center;justify-content:center;
+  }
+  .sheet-label{
+    margin:0;font-size:38px;font-weight:800;line-height:1.1;letter-spacing:.01em;
+    word-break:break-all;
+  }
+  .sheet-type{
+    display:inline-block;margin-top:9px;font-size:13px;font-weight:700;
+    color:#fff;background:linear-gradient(135deg,var(--violet),var(--pink));
+    padding:4px 12px;border-radius:999px;
+  }
+  .sheet-link-badge{
+    display:inline-block;margin-top:9px;margin-left:8px;font-size:13px;font-weight:800;
+    color:#1a0b2e;background:var(--gold);
+    padding:4px 12px;border-radius:999px;letter-spacing:.06em;
+    vertical-align:top;
+  }
+  .sheet-link-badge[hidden]{display:none;}
+  .sheet-label--linked{font-size:30px;letter-spacing:0;}
+  @media (min-width:560px){
+    .sheet-label--linked{font-size:36px;}
+  }
+  .sheet-prices{
+    display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:16px;
+  }
+  .price-box{
+    background:rgba(0,0,0,.28);border:1px solid var(--line);
+    border-radius:12px;padding:11px 12px;text-align:center;
+  }
+  .price-box .k{font-size:12.5px;color:var(--ink-faint);margin:0 0 5px;}
+  .price-box .v{font-size:22px;font-weight:800;color:var(--gold);margin:0;line-height:1.15;}
+  .sheet-actions{display:flex;gap:10px;margin-top:16px;}
+  .wechat-btn{
+    flex:1.25;display:flex;align-items:center;justify-content:center;gap:8px;
+    min-height:52px;border-radius:14px;padding:0 10px;
+    background:linear-gradient(135deg,#ffe08a,var(--gold));
+    color:#2a1600;font-size:17px;font-weight:800;text-decoration:none;
+    box-shadow:0 8px 24px rgba(255,209,102,.35);
+  }
+  .wechat-btn:active{transform:scale(.985);}
+  .wechat-btn svg{flex:none;}
+  .call-btn{
+    flex:1;display:flex;align-items:center;justify-content:center;gap:7px;
+    min-height:52px;border-radius:14px;
+    background:rgba(255,255,255,.07);border:1px solid var(--line);
+    color:var(--ink);font-size:15.5px;font-weight:800;text-decoration:none;
+  }
+  .call-btn:active{transform:scale(.985);}
+  .call-btn svg{flex:none;}
+
+  /* ---------- WeChat QR overlay (shown only inside WeChat) ---------- */
+  .qr-overlay{
+    position:fixed;inset:0;z-index:60;background:rgba(5,1,12,.74);
+    display:none;align-items:center;justify-content:center;padding:22px;
+  }
+  .qr-overlay.open{display:flex;}
+  .qr-card{
+    position:relative;width:100%;max-width:330px;text-align:center;
+    background:linear-gradient(180deg,var(--panel2),var(--panel));
+    border:1px solid var(--line);border-radius:20px;
+    box-shadow:0 18px 50px rgba(0,0,0,.65);
+    padding:24px 22px 20px;
+  }
+  .qr-card img{
+    display:block;width:100%;max-width:272px;height:auto;margin:0 auto;
+    border-radius:12px;background:#fff;user-select:none;
+  }
+  .qr-text{margin:15px 0 0;font-size:16px;font-weight:700;color:var(--ink);line-height:1.5;}
+  .qr-close{
+    position:absolute;top:8px;right:8px;width:38px;height:38px;
+    border:none;border-radius:50%;background:rgba(255,255,255,.08);
+    color:var(--ink-dim);font-size:19px;line-height:1;cursor:pointer;
+    display:flex;align-items:center;justify-content:center;
+  }
+
+  @media (min-width:560px){
+    h1{font-size:32px;}
+    .sheet-label{font-size:44px;}
+  }
+</style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <p class="brand">山 海 · SHAN HAI</p>
+      <h1>山海 <span class="live">LIVE SHOW</span> 台位分布图</h1>
+      <p class="hint">点任意台位，查看<b>价格和低消</b> · 共 78 个台位<br /><span class="share">点击右上角三个点收藏或转发给朋友！</span></p>
+    </header>
+
+    <nav class="filters" id="filters" aria-label="按台型筛选"></nav>
+
+    <div class="pricestrip" id="pricestrip" role="status"></div>
+
+    <section class="map-sec">
+      <div class="map-frame" id="mapFrame">
+        <img src="https://shanhai-seatmap-1549935477.cos.ap-guangzhou.myqcloud.com/map.jpg" alt="山海 LIVE SHOW 台位分布图：舞台、DJ 台与各区台位平面图" width="1200" height="2240"  onerror="var r=+(this.dataset.r||0);this.dataset.r=r+1;var s=this;if(r<2){setTimeout(function(){s.src='https://shanhai-seatmap-1549935477.cos.ap-guangzhou.myqcloud.com/map.jpg?r='+(r+1)},1200*(r+1))}else if(r==2){setTimeout(function(){s.src='map.jpg'},800)}" />
+        <!-- hotspots injected by script -->
+      </div>
+      <p class="map-tip">图中每个台位都可以点，点开看低消，加微信或打电话订台。连台点任意一个，两个台会一起显示。</p>
+    </section>
+
+    <section class="notice" aria-label="订台须知">
+      <div class="notice-card">
+        <h2 class="notice-title">订台须知</h2>
+        <ul class="notice-list">
+          <li>S 台不可预定，先到先得（消费除外）</li>
+          <li>K、H 台预定保留至 21:30，其余台位保留至 22:00</li>
+          <li>低消即最低消费标准（取酒台不可预订）</li>
+          <li>订台无需定金（节目/表演/嘉宾日除外）</li>
+          <li>台位紧张，临时有事来不了，请微信告知</li>
+        </ul>
+      </div>
+    </section>
+
+    <footer>
+      <div class="foot-line"></div>
+      <p class="foot-phone">订台热线 <a href="tel:13172197212">131-7219-7212</a></p>
+      <p class="foot-hours">营业时间：每晚 20:00 开门 · 周内至凌晨 3:30 · 周五、周六至凌晨 4:00</p>
+      <p class="foot-addr">中国·河北省廊坊市广阳道与九香街交叉口东北260米</p>
+      <a class="nav-btn" href="https://uri.amap.com/marker?position=116.702525,39.539175&amp;name=%E5%B1%B1%E6%B5%B7LIVE%20SHOW&amp;coordinate=gaode&amp;callnative=1" target="_blank" rel="noopener">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2a7 7 0 0 0-7 7c0 5.2 7 13 7 13s7-7.8 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z"/></svg>
+        导航到店
+      </a>
+      <a class="nav-btn" style="margin-left:8px" href="https://jiushui.shanhailiveshow.com" target="_blank" rel="noopener">看酒水单</a>
+    </footer>
+  </div>
+
+  <div class="scrim" id="scrim"></div>
+  <div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetLabel" aria-hidden="true">
+    <div class="sheet-card">
+      <div class="sheet-grip"></div>
+      <button class="sheet-close" id="sheetClose" type="button" aria-label="关闭">✕</button>
+      <h2 class="sheet-label" id="sheetLabel">—</h2>
+      <span class="sheet-type" id="sheetType">—</span><span class="sheet-link-badge" id="sheetLinkBadge" hidden>连台</span>
+      <div class="sheet-prices">
+        <div class="price-box">
+          <p class="k">周内低消</p>
+          <p class="v" id="sheetWk">—</p>
+        </div>
+        <div class="price-box">
+          <p class="k">周五、周六低消</p>
+          <p class="v" id="sheetWe">—</p>
+        </div>
+      </div>
+      <div class="sheet-actions">
+        <a class="wechat-btn" id="wechatBtn" href="https://u.wechat.com/EOgwjoKo3Qq5zMXaV__1Y0M?s=2" target="_blank" rel="noopener">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8.9 3.5C4.9 3.5 1.6 6.4 1.6 10c0 2 1 3.8 2.7 5l-.7 2.1 2.3-1.1c.9.3 1.9.4 3 .4.4 0 .8 0 1.1-.1-.3-.7-.5-1.5-.5-2.3 0-3.4 3.1-6.1 6.9-6.1.4 0 .7 0 1 .1C15.6 5.2 12.5 3.5 8.9 3.5zm-2.7 4.2a1.05 1.05 0 1 1 0 2.1 1.05 1.05 0 0 1 0-2.1zm5.5 0a1.05 1.05 0 1 1 0 2.1 1.05 1.05 0 0 1 0-2.1zM22.4 14.6c0-3.2-3-5.8-6.7-5.8-3.6 0-6.6 2.6-6.6 5.8s3 5.8 6.6 5.8c.7 0 1.4-.1 2.1-.3l2 1-.6-1.8c1.9-1 3.2-2.7 3.2-4.7zm-9.4-2a.9.9 0 1 1 0 1.8.9.9 0 0 1 0-1.8zm5.6 0a.9.9 0 1 1 0 1.8.9.9 0 0 1 0-1.8z"/></svg>
+          加微信订台
+        </a>
+        <a class="call-btn" href="tel:13172197212">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M6.6 3.2c.3-.3.8-.4 1.2-.2l1.7 1c.4.2.6.7.5 1.2l-.4 1.9c-.1.4 0 .8.3 1.1l1.6 1.6c.3.3.7.4 1.1.3l1.9-.4c.5-.1 1 .1 1.2.5l1 1.7c.2.4.1.9-.2 1.2l-1.2 1.1c-.3.3-.7.4-1.1.3-2-.5-4.3-1.9-6.2-3.8C5.1 10.8 3.7 8.5 3.2 6.5c-.1-.4 0-.8.3-1.1l1.1-1.2 2-1z" fill="currentColor" transform="scale(1.05)"/></svg>
+          打电话
+        </a>
+      </div>
+    </div>
+  </div>
+
+  <div class="qr-overlay" id="qrOverlay" role="dialog" aria-modal="true" aria-label="微信二维码" aria-hidden="true">
+    <div class="qr-card">
+      <button class="qr-close" id="qrClose" type="button" aria-label="关闭">✕</button>
+      <img id="wxQrImg" src="wxqr.jpg" alt="微信二维码" width="686" height="686" />
+      <p class="qr-text">长按二维码，识别加我微信订台</p>
+    </div>
+  </div>
+
+<script>
+  var HOTSPOTS = [{"label": "S38", "cat": "S", "name": "4人台", "wk": "无低消", "we": "无低消", "x": 25.51, "y": 40.98, "w": 5.65, "h": 1.74}, {"label": "S36", "cat": "S", "name": "4人台", "wk": "无低消", "we": "无低消", "x": 32.55, "y": 40.98, "w": 5.69, "h": 1.74}, {"label": "S35", "cat": "S", "name": "4人台", "wk": "无低消", "we": "无低消", "x": 39.68, "y": 40.98, "w": 5.65, "h": 1.74}, {"label": "S28", "cat": "S", "name": "4人台", "wk": "无低消", "we": "无低消", "x": 25.51, "y": 44.4, "w": 5.65, "h": 1.74}, {"label": "S26", "cat": "S", "name": "4人台", "wk": "无低消", "we": "无低消", "x": 32.55, "y": 44.4, "w": 5.69, "h": 1.74}, {"label": "S25", "cat": "S", "name": "4人台", "wk": "无低消", "we": "无低消", "x": 39.68, "y": 44.4, "w": 5.65, "h": 1.74}, {"label": "S18", "cat": "S", "name": "4人台", "wk": "无低消", "we": "无低消", "x": 25.51, "y": 47.83, "w": 5.65, "h": 1.74}, {"label": "S16", "cat": "S", "name": "4人台", "wk": "无低消", "we": "无低消", "x": 32.55, "y": 47.83, "w": 5.69, "h": 1.74}, {"label": "S15", "cat": "S", "name": "4人台", "wk": "无低消", "we": "无低消", "x": 39.68, "y": 47.83, "w": 5.65, "h": 1.74}, {"label": "S33", "cat": "S", "name": "4人台", "wk": "无低消", "we": "无低消", "x": 54.49, "y": 40.98, "w": 5.65, "h": 1.74}, {"label": "S32", "cat": "S", "name": "4人台", "wk": "无低消", "we": "无低消", "x": 61.62, "y": 40.98, "w": 5.65, "h": 1.74}, {"label": "S31", "cat": "S", "name": "4人台", "wk": "无低消", "we": "无低消", "x": 68.75, "y": 40.98, "w": 5.6, "h": 1.74}, {"label": "S23", "cat": "S", "name": "4人台", "wk": "无低消", "we": "无低消", "x": 54.49, "y": 44.4, "w": 5.65, "h": 1.74}, {"label": "S22", "cat": "S", "name": "4人台", "wk": "无低消", "we": "无低消", "x": 61.62, "y": 44.4, "w": 5.65, "h": 1.74}, {"label": "S21", "cat": "S", "name": "4人台", "wk": "无低消", "we": "无低消", "x": 68.75, "y": 44.4, "w": 5.6, "h": 1.74}, {"label": "S13", "cat": "S", "name": "4人台", "wk": "无低消", "we": "无低消", "x": 54.49, "y": 47.83, "w": 5.65, "h": 1.74}, {"label": "S12", "cat": "S", "name": "4人台", "wk": "无低消", "we": "无低消", "x": 61.62, "y": 47.83, "w": 5.65, "h": 1.74}, {"label": "S11", "cat": "S", "name": "4人台", "wk": "无低消", "we": "无低消", "x": 68.75, "y": 47.83, "w": 5.6, "h": 1.74}, {"label": "H28", "cat": "H", "name": "4-6人台", "wk": "300元", "we": "300元", "x": 6.94, "y": 41.03, "w": 6.48, "h": 1.93}, {"label": "H26", "cat": "H", "name": "4-6人台", "wk": "300元", "we": "300元", "x": 6.94, "y": 47.04, "w": 6.48, "h": 1.89}, {"label": "H25", "cat": "H", "name": "4-6人台", "wk": "300元", "we": "300元", "x": 6.94, "y": 53.11, "w": 6.48, "h": 1.91}, {"label": "H23", "cat": "H", "name": "4-6人台", "wk": "300元", "we": "300元", "x": 6.94, "y": 59.09, "w": 6.48, "h": 1.93}, {"label": "H22", "cat": "H", "name": "4-6人台", "wk": "300元", "we": "300元", "x": 6.94, "y": 65.14, "w": 6.48, "h": 1.93}, {"label": "H21", "cat": "H", "name": "4-6人台", "wk": "300元", "we": "300元", "x": 6.94, "y": 71.14, "w": 6.48, "h": 1.93}, {"label": "H18", "cat": "H", "name": "4-6人台", "wk": "300元", "we": "300元", "x": 86.2, "y": 41.21, "w": 6.48, "h": 1.91}, {"label": "H16", "cat": "H", "name": "4-6人台", "wk": "300元", "we": "300元", "x": 86.2, "y": 47.19, "w": 6.48, "h": 1.93}, {"label": "H15", "cat": "H", "name": "4-6人台", "wk": "300元", "we": "300元", "x": 86.2, "y": 53.24, "w": 6.48, "h": 1.93}, {"label": "H13", "cat": "H", "name": "4-6人台", "wk": "300元", "we": "300元", "x": 86.2, "y": 59.26, "w": 6.48, "h": 1.86}, {"label": "H12", "cat": "H", "name": "4-6人台", "wk": "300元", "we": "300元", "x": 86.2, "y": 65.29, "w": 6.48, "h": 1.89}, {"label": "H11", "cat": "H", "name": "4-6人台", "wk": "300元", "we": "300元", "x": 86.2, "y": 71.29, "w": 6.48, "h": 1.93}, {"label": "K38", "cat": "K", "name": "4-5人台", "wk": "300元", "we": "300元", "x": 19.17, "y": 40.44, "w": 2.96, "h": 2.08}, {"label": "K36", "cat": "K", "name": "4-5人台", "wk": "300元", "we": "300元", "x": 19.17, "y": 44.19, "w": 2.96, "h": 2.06}, {"label": "K35", "cat": "K", "name": "4-5人台", "wk": "300元", "we": "300元", "x": 19.17, "y": 48.75, "w": 2.96, "h": 2.06}, {"label": "K33", "cat": "K", "name": "4-5人台", "wk": "300元", "we": "300元", "x": 19.17, "y": 54.72, "w": 2.96, "h": 2.08}, {"label": "K32", "cat": "K", "name": "4-5人台", "wk": "300元", "we": "300元", "x": 19.26, "y": 57.7, "w": 2.96, "h": 2.08}, {"label": "K31", "cat": "K", "name": "4-5人台", "wk": "300元", "we": "300元", "x": 19.17, "y": 62.44, "w": 3.01, "h": 2.06}, {"label": "K28", "cat": "K", "name": "4-5人台", "wk": "300元", "we": "300元", "x": 76.57, "y": 41.21, "w": 3.06, "h": 2.25}, {"label": "K26", "cat": "K", "name": "4-5人台", "wk": "300元", "we": "300元", "x": 76.57, "y": 43.74, "w": 3.06, "h": 2.31}, {"label": "K25", "cat": "K", "name": "4-5人台", "wk": "300元", "we": "300元", "x": 76.48, "y": 50.36, "w": 3.15, "h": 2.28}, {"label": "K23", "cat": "K", "name": "4-5人台", "wk": "300元", "we": "300元", "x": 76.48, "y": 52.94, "w": 3.15, "h": 2.28}, {"label": "K22", "cat": "K", "name": "4-5人台", "wk": "300元", "we": "300元", "x": 76.57, "y": 59.78, "w": 3.06, "h": 2.28}, {"label": "K21", "cat": "K", "name": "4-5人台", "wk": "300元", "we": "300元", "x": 76.57, "y": 62.91, "w": 3.06, "h": 2.28}, {"label": "K18", "cat": "K", "name": "4-5人台", "wk": "300元", "we": "300元", "x": 28.24, "y": 51.78, "w": 4.26, "h": 1.46}, {"label": "K16", "cat": "K", "name": "4-5人台", "wk": "300元", "we": "300元", "x": 33.7, "y": 51.8, "w": 4.26, "h": 1.44}, {"label": "K15", "cat": "K", "name": "4-5人台", "wk": "300元", "we": "300元", "x": 39.07, "y": 51.8, "w": 4.26, "h": 1.44}, {"label": "K13", "cat": "K", "name": "4-5人台", "wk": "300元", "we": "300元", "x": 56.76, "y": 51.85, "w": 4.26, "h": 1.44}, {"label": "K12", "cat": "K", "name": "4-5人台", "wk": "300元", "we": "300元", "x": 62.22, "y": 51.85, "w": 4.26, "h": 1.44}, {"label": "K11", "cat": "K", "name": "4-5人台", "wk": "300元", "we": "300元", "x": 67.59, "y": 51.85, "w": 4.26, "h": 1.44}, {"label": "666", "cat": "N5", "name": "5人台", "wk": "580元", "we": "880元", "x": 27.45, "y": 57.5, "w": 5.28, "h": 1.69}, {"label": "555", "cat": "N7", "name": "7人台", "wk": "1000元", "we": "1580元", "x": 35.46, "y": 57.5, "w": 5.14, "h": 1.69}, {"label": "333", "cat": "N7", "name": "7人台", "wk": "1000元", "we": "1580元", "x": 46.76, "y": 57.5, "w": 5.09, "h": 1.69}, {"label": "222", "cat": "N7", "name": "7人台", "wk": "1000元", "we": "1580元", "x": 57.55, "y": 57.5, "w": 5.14, "h": 1.69}, {"label": "111", "cat": "N5", "name": "5人台", "wk": "580元", "we": "880元", "x": 65.56, "y": 57.46, "w": 5.28, "h": 1.71}, {"label": "BOSS8", "cat": "BOSS", "name": "7人台", "wk": "1000元", "we": "1580元", "x": 28.33, "y": 61.92, "w": 2.69, "h": 2.7}, {"label": "BOSS6", "cat": "BOSS", "name": "7人台", "wk": "1000元", "we": "1580元", "x": 31.2, "y": 63.18, "w": 5.05, "h": 1.44}, {"label": "BOSS5", "cat": "BOSS", "name": "7人台", "wk": "1000元", "we": "1580元", "x": 44.63, "y": 61.92, "w": 2.69, "h": 2.7}, {"label": "BOSS3", "cat": "BOSS", "name": "7人台", "wk": "1000元", "we": "1580元", "x": 50.93, "y": 61.92, "w": 2.69, "h": 2.7}, {"label": "BOSS2", "cat": "BOSS", "name": "7人台", "wk": "1000元", "we": "1580元", "x": 62.31, "y": 63.18, "w": 5.05, "h": 1.44}, {"label": "BOSS1", "cat": "BOSS", "name": "7人台", "wk": "1000元", "we": "1580元", "x": 67.59, "y": 61.92, "w": 2.69, "h": 2.73}, {"label": "V18", "cat": "N5", "name": "5人台", "wk": "580元", "we": "880元", "x": 19.54, "y": 67.5, "w": 2.96, "h": 2.1}, {"label": "V16", "cat": "N5", "name": "5人台", "wk": "580元", "we": "880元", "x": 27.87, "y": 68.72, "w": 4.81, "h": 1.93}, {"label": "V15", "cat": "V8", "name": "8人台", "wk": "1000元", "we": "1580元", "x": 39.35, "y": 68.67, "w": 3.8, "h": 1.99}, {"label": "V13", "cat": "V8", "name": "8人台", "wk": "1000元", "we": "1580元", "x": 43.61, "y": 68.67, "w": 3.7, "h": 1.99}, {"label": "V12", "cat": "V8", "name": "8人台", "wk": "1000元", "we": "1580元", "x": 54.26, "y": 68.72, "w": 3.7, "h": 1.99}, {"label": "V11", "cat": "V8", "name": "8人台", "wk": "1000元", "we": "1580元", "x": 58.52, "y": 68.72, "w": 3.7, "h": 1.99}, {"label": "V28", "cat": "N5", "name": "5人台", "wk": "580元", "we": "880元", "x": 19.63, "y": 73.97, "w": 4.26, "h": 1.89}, {"label": "V26", "cat": "N5", "name": "5人台", "wk": "580元", "we": "880元", "x": 28.7, "y": 73.97, "w": 4.26, "h": 1.89}, {"label": "V25", "cat": "V8", "name": "8人台", "wk": "1000元", "we": "1580元", "x": 39.91, "y": 74.03, "w": 4.35, "h": 1.89}, {"label": "V23", "cat": "V8", "name": "8人台", "wk": "1000元", "we": "1580元", "x": 45.09, "y": 74.03, "w": 4.35, "h": 1.89}, {"label": "V22", "cat": "V8", "name": "8人台", "wk": "1000元", "we": "1580元", "x": 56.2, "y": 74.08, "w": 4.35, "h": 1.89}, {"label": "V21", "cat": "V8", "name": "8人台", "wk": "1000元", "we": "1580元", "x": 61.02, "y": 74.08, "w": 4.35, "h": 1.89}, {"label": "天秤座1", "cat": "XZ", "name": "12人台", "wk": "1000元", "we": "1980元", "x": 20.37, "y": 79.56, "w": 8.33, "h": 1.76}, {"label": "天秤座2", "cat": "XZ", "name": "12人台", "wk": "1000元", "we": "1980元", "x": 30.46, "y": 79.56, "w": 8.33, "h": 1.76}, {"label": "金牛座1", "cat": "XZ", "name": "12人台", "wk": "1000元", "we": "1980元", "x": 61.2, "y": 79.56, "w": 8.33, "h": 1.76}, {"label": "金牛座2", "cat": "XZ", "name": "12人台", "wk": "1000元", "we": "1980元", "x": 71.02, "y": 79.56, "w": 8.43, "h": 1.76}, {"label": "天蝎座", "cat": "KTV", "name": "KTV包厢", "wk": "1000元", "we": "1980元", "x": 15.28, "y": 84.37, "w": 19.44, "h": 2.7}, {"label": "水瓶座", "cat": "KTV", "name": "KTV包厢", "wk": "1000元", "we": "1980元", "x": 40.28, "y": 84.37, "w": 19.44, "h": 2.7}, {"label": "狮子座", "cat": "KTV", "name": "KTV包厢", "wk": "1000元", "we": "1980元", "x": 65.23, "y": 84.37, "w": 19.49, "h": 2.7}];
+
+  /* Filter definitions: label shown on chip, matching hotspot "name", price summary */
+  var FILTERS = [
+    { key: "全部",    name: null,      wk: null,     we: null },
+    { key: "4人台",   name: "4人台",   wk: "无低消", we: "无低消" },
+    { key: "4-6人台", name: "4-6人台", wk: "300元",  we: "300元" },
+    { key: "4-5人台", name: "4-5人台", wk: "300元",  we: "300元" },
+    { key: "5人台",   name: "5人台",   wk: "580元",  we: "880元" },
+    { key: "7人台",   name: "7人台",   wk: "1000元", we: "1580元" },
+    { key: "8人台",   name: "8人台",   wk: "1000元", we: "1580元" },
+    { key: "12人台",  name: "12人台",  wk: "1000元", we: "1980元" },
+    { key: "KTV包厢", name: "KTV包厢", wk: "1000元", we: "1980元" }
+  ];
+
+  /* 星座台位去掉区分用的数字后缀：天秤座1 → 天秤座 */
+  function displayLabel(label) {
+    return label.replace(/^(天秤座|金牛座)\d+$/, "$1");
+  }
+
+  /* 连台：点组内任意一个台，两个台一起弹出并高亮（每组同台型、同低消） */
+  var LINK_GROUPS = [
+    ["BOSS1", "BOSS2"],
+    ["BOSS3", "BOSS5"],
+    ["BOSS6", "BOSS8"],
+    ["V11", "V12"],
+    ["V13", "V15"],
+    ["V21", "V22"],
+    ["V23", "V25"]
+  ];
+  var LINK_MAP = {};
+  LINK_GROUPS.forEach(function (g) {
+    LINK_MAP[g[0]] = g;
+    LINK_MAP[g[1]] = g;
+  });
+
+  var frame = document.getElementById("mapFrame");
+  var filtersEl = document.getElementById("filters");
+  var strip = document.getElementById("pricestrip");
+  var sheet = document.getElementById("sheet");
+  var scrim = document.getElementById("scrim");
+  var sheetLabel = document.getElementById("sheetLabel");
+  var sheetType = document.getElementById("sheetType");
+  var sheetLinkBadge = document.getElementById("sheetLinkBadge");
+  var sheetWk = document.getElementById("sheetWk");
+  var sheetWe = document.getElementById("sheetWe");
+
+  var counts = {};
+  HOTSPOTS.forEach(function (h) { counts[h.name] = (counts[h.name] || 0) + 1; });
+
+  /* ---- build hotspots ---- */
+  var buttons = [];
+  var buttonByLabel = {};
+  HOTSPOTS.forEach(function (h) {
+    var b = document.createElement("button");
+    b.type = "button";
+    b.className = "hotspot";
+    b.style.left = h.x + "%";
+    b.style.top = h.y + "%";
+    b.style.width = h.w + "%";
+    b.style.height = h.h + "%";
+    b.dataset.name = h.name;
+    b.dataset.label = h.label;
+    var group = LINK_MAP[h.label];
+    if (group) {
+      var partner = group[0] === h.label ? group[1] : group[0];
+      b.setAttribute("aria-label",
+        displayLabel(h.label) + " 与 " + displayLabel(partner) + " 连台，" + h.name +
+        "，周内低消" + h.wk + "，周五周六低消" + h.we);
+    } else {
+      b.setAttribute("aria-label",
+        displayLabel(h.label) + "，" + h.name + "，周内低消" + h.wk + "，周五周六低消" + h.we);
+    }
+    b.addEventListener("click", function () { selectTable(h, b); });
+    frame.appendChild(b);
+    buttons.push(b);
+    buttonByLabel[h.label] = b;
+  });
+
+  /* ---- build filter chips ---- */
+  var activeFilter = "全部";
+  FILTERS.forEach(function (f) {
+    var c = document.createElement("button");
+    c.type = "button";
+    c.className = "chip";
+    c.setAttribute("aria-pressed", f.key === "全部" ? "true" : "false");
+    if (f.name && counts[f.name]) {
+      c.innerHTML = "";
+      c.appendChild(document.createTextNode(f.key));
+      var n = document.createElement("span");
+      n.className = "n";
+      n.textContent = counts[f.name] + "个";
+      c.appendChild(n);
+    } else {
+      c.textContent = f.key;
+    }
+    c.addEventListener("click", function () {
+      /* 再点一下已选中的台型标签 = 取消筛选，切回「全部」 */
+      if (f.name && activeFilter === f.key) {
+        applyFilter(FILTERS[0]);
+      } else {
+        applyFilter(f);
+      }
+    });
+    filtersEl.appendChild(c);
+    f.el = c;
+  });
+
+  function applyFilter(f) {
+    activeFilter = f.key;
+    FILTERS.forEach(function (x) {
+      x.el.setAttribute("aria-pressed", x.key === f.key ? "true" : "false");
+    });
+    if (!f.name) {
+      frame.classList.remove("filtering");
+      buttons.forEach(function (b) { b.classList.remove("match"); });
+      strip.classList.remove("show");
+      strip.innerHTML = "";
+      return;
+    }
+    frame.classList.add("filtering");
+    buttons.forEach(function (b) {
+      b.classList.toggle("match", b.dataset.name === f.name);
+    });
+    strip.innerHTML =
+      "<b>" + f.key + "</b><span class=\"dot\">·</span>共 " + (counts[f.name] || 0) + " 个台位" +
+      "<br>周内低消 <span class=\"amt\">" + f.wk + "</span>" +
+      "<span class=\"dot\">|</span>周五、周六低消 <span class=\"amt\">" + f.we + "</span>";
+    strip.classList.add("show");
+  }
+
+  /* ---- bottom sheet ---- */
+  var selectedBtns = [];
+  function clearSelection() {
+    selectedBtns.forEach(function (b) { b.classList.remove("selected"); });
+    selectedBtns = [];
+  }
+  function selectTable(h, btn) {
+    clearSelection();
+    var group = LINK_MAP[h.label];
+    if (group) {
+      /* 连台：两个台一起高亮，卡片标题同时显示两个台号 */
+      group.forEach(function (lbl) {
+        var gb = buttonByLabel[lbl];
+        if (gb) { gb.classList.add("selected"); selectedBtns.push(gb); }
+      });
+      sheetLabel.textContent = group.map(displayLabel).join(" · ");
+      sheetLabel.classList.add("sheet-label--linked");
+      sheetLinkBadge.hidden = false;
+    } else {
+      btn.classList.add("selected");
+      selectedBtns.push(btn);
+      sheetLabel.textContent = displayLabel(h.label);
+      sheetLabel.classList.remove("sheet-label--linked");
+      sheetLinkBadge.hidden = true;
+    }
+    sheetType.textContent = h.name;
+    sheetWk.textContent = h.wk;
+    sheetWe.textContent = h.we;
+    sheet.classList.add("open");
+    scrim.classList.add("open");
+    sheet.setAttribute("aria-hidden", "false");
+  }
+  function closeSheet() {
+    sheet.classList.remove("open");
+    scrim.classList.remove("open");
+    sheet.setAttribute("aria-hidden", "true");
+    clearSelection();
+  }
+  document.getElementById("sheetClose").addEventListener("click", closeSheet);
+  scrim.addEventListener("click", closeSheet);
+  document.addEventListener("keydown", function (e) {
+    if (e.key === "Escape") { closeSheet(); closeQr(); }
+  });
+
+  /* ---- 加微信订台 ----
+     u.wechat.com 加好友链接在微信内置浏览器里会被带到微信官网，
+     所以在微信里打开时不跳转，改弹二维码浮层让客人长按识别；
+     普通浏览器保持原样，照常打开加好友链接。 */
+  var qrOverlay = document.getElementById("qrOverlay");
+  function openQr() {
+    qrOverlay.classList.add("open");
+    qrOverlay.setAttribute("aria-hidden", "false");
+  }
+  function closeQr() {
+    qrOverlay.classList.remove("open");
+    qrOverlay.setAttribute("aria-hidden", "true");
+  }
+  document.getElementById("wechatBtn").addEventListener("click", function (e) {
+    if (/MicroMessenger/i.test(navigator.userAgent)) {
+      e.preventDefault();
+      openQr();
+    }
+  });
+  document.getElementById("qrClose").addEventListener("click", closeQr);
+  qrOverlay.addEventListener("click", function (e) {
+    if (e.target === qrOverlay) closeQr();
+  });
+
+</script>
+<script>
+window.addEventListener('load', function () {
+  setTimeout(function () {
+    try {
+      var sc = document.createElement('script');
+      sc.charset = 'UTF-8';
+      sc.id = 'LA_COLLECT';
+      sc.src = '//sdk.51.la/js-sdk-pro.min.js';
+      sc.onload = function () { try { LA.init({id: "3S1QklHh52T2vxXf", ck: "3S1QklHh52T2vxXf"}); } catch (e) {} };
+      document.head.appendChild(sc);
+    } catch (e) {}
+  }, 2500);
+});
+</script>
+</body>
+</html>
